@@ -1,0 +1,140 @@
+-- =========================
+-- CRIAÇÃO DAS TABELAS
+-- =========================
+
+CREATE DATABASE escola;
+USE escola;
+
+CREATE TABLE alunos (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    nome VARCHAR(100) NOT NULL,
+    data_nascimento DATE,
+    criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE disciplinas (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    nome VARCHAR(100) NOT NULL
+);
+
+CREATE TABLE matriculas (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    aluno_id INT,
+    disciplina_id INT,
+    nota DECIMAL(4,2),
+    data_matricula TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (aluno_id) REFERENCES alunos(id),
+    FOREIGN KEY (disciplina_id) REFERENCES disciplinas(id)
+);
+
+-- =========================
+-- INSERTS (5 registros cada)
+-- =========================
+
+INSERT INTO alunos (nome, data_nascimento) VALUES
+('Ana Souza', '2008-03-10'),
+('Bruno Lima', '2007-07-22'),
+('Carla Mendes', '2008-11-05'),
+('Diego Alves', '2007-01-18'),
+('Eva Rocha', '2008-09-30');
+
+INSERT INTO disciplinas (nome) VALUES
+('Matemática'),
+('Português'),
+('História'),
+('Física'),
+('Programação');
+
+INSERT INTO matriculas (aluno_id, disciplina_id, nota) VALUES
+(1,1,8.5),
+(2,1,6.0),
+(3,2,9.2),
+(4,3,4.5),
+(5,5,7.8);
+
+-- =========================
+-- UPDATE e DELETE (exemplo obrigatório)
+-- =========================
+
+UPDATE matriculas SET nota = 8.0 WHERE id = 2;
+
+DELETE FROM matriculas WHERE id = 4;
+
+-- =========================
+-- CONSULTAS (DQL)
+-- =========================
+
+-- Filtros avançados
+SELECT * FROM matriculas
+WHERE nota BETWEEN 7 AND 10
+ORDER BY nota DESC;
+
+-- LIKE
+SELECT * FROM alunos
+WHERE nome LIKE 'A%';
+
+-- JOIN (relatório unificado)
+SELECT a.nome AS aluno, d.nome AS disciplina, m.nota
+FROM matriculas m
+INNER JOIN alunos a ON a.id = m.aluno_id
+INNER JOIN disciplinas d ON d.id = m.disciplina_id;
+
+-- Função agregada
+SELECT AVG(nota) AS media_geral FROM matriculas;
+SELECT COUNT(*) AS total_matriculas FROM matriculas;
+
+-- =========================
+-- INDEX (otimização)
+-- =========================
+
+CREATE INDEX idx_nota ON matriculas(nota);
+
+-- =========================
+-- TRIGGER (validação de nota)
+-- =========================
+
+DELIMITER $$
+
+CREATE TRIGGER trg_valida_nota
+BEFORE INSERT ON matriculas
+FOR EACH ROW
+BEGIN
+    IF NEW.nota < 0 OR NEW.nota > 10 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Nota inválida!';
+    END IF;
+END $$
+
+DELIMITER ;
+
+-- =========================
+-- STORED PROCEDURE
+-- =========================
+
+DELIMITER $$
+
+CREATE PROCEDURE GerarBoletim(IN p_aluno_id INT)
+BEGIN
+    DECLARE media DECIMAL(4,2);
+
+    SELECT AVG(nota) INTO media
+    FROM matriculas
+    WHERE aluno_id = p_aluno_id;
+
+    IF media >= 7 THEN
+        SELECT 'APROVADO' AS status, media;
+    ELSE
+        SELECT 'RETIDO' AS status, media;
+    END IF;
+
+END $$
+
+DELIMITER ;
+
+-- =========================
+-- USUÁRIO + PERMISSÕES (DBA)
+-- =========================
+
+CREATE USER 'usuario_escola'@'localhost' IDENTIFIED BY '1234';
+
+GRANT SELECT, INSERT ON escola.* TO 'usuario_escola'@'localhost';
